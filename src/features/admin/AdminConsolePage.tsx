@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   CircularProgress,
   Dialog,
@@ -7,8 +8,11 @@ import {
   DialogTitle,
   Paper,
   Stack,
+  Tab,
+  Tabs,
   Typography,
 } from '@mui/material'
+import { TableRowsOutlined, ViewKanbanOutlined } from '@mui/icons-material'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ErrorState } from '../../components/ErrorState'
@@ -52,6 +56,7 @@ export function AdminConsolePage() {
   const [manifestTargetId, setManifestTargetId] = useState<string | null>(null)
   const [resetDialogOpen, setResetDialogOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [activeTab, setActiveTab] = useState<'table' | 'board'>('table')
 
   const manifestTarget = manifestTargetId
     ? allShipments.find((s) => s.id === manifestTargetId) ?? null
@@ -151,23 +156,48 @@ export function AdminConsolePage() {
         <ErrorState message={error} onRetry={handleRetrySeed} />
       )}
 
-      <DispatchBoard
-        unassignedShipments={unassignedShipments}
-        driverQueue={driverQueue}
-        activeDriverId={activeDriverId}
-        onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
-      />
+      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs
+          value={activeTab}
+          onChange={(_, next: 'table' | 'board') => setActiveTab(next)}
+          aria-label="Admin console views"
+        >
+          <Tab
+            value="table"
+            label={`Master table (${allShipments.length})`}
+            icon={<TableRowsOutlined fontSize="small" />}
+            iconPosition="start"
+            sx={{ minHeight: 44 }}
+          />
+          <Tab
+            value="board"
+            label={`Dispatch board (${driverQueue.length} assigned)`}
+            icon={<ViewKanbanOutlined fontSize="small" />}
+            iconPosition="start"
+            sx={{ minHeight: 44 }}
+          />
+        </Tabs>
+      </Box>
 
-      <MasterShipmentTable
-        rows={filteredShipments}
-        totalCount={allShipments.length}
-        cities={cities}
-        filters={filters}
-        onRequestFailNote={(shipment) => setFailTarget(shipment)}
-        onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
-        onRequestResetDemo={() => setResetDialogOpen(true)}
-        resetting={resetting}
-      />
+      {activeTab === 'board' ? (
+        <DispatchBoard
+          unassignedShipments={unassignedShipments}
+          driverQueue={driverQueue}
+          activeDriverId={activeDriverId}
+          onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
+        />
+      ) : (
+        <MasterShipmentTable
+          rows={filteredShipments}
+          totalCount={allShipments.length}
+          cities={cities}
+          filters={filters}
+          onRequestFailNote={(shipment) => setFailTarget(shipment)}
+          onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
+          onRequestResetDemo={() => setResetDialogOpen(true)}
+          resetting={resetting}
+        />
+      )}
 
       <ManifestDrawer
         shipment={manifestTarget}

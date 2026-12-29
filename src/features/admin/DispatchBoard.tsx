@@ -24,20 +24,24 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   AddRounded,
+  BoltRounded,
   DragIndicatorRounded,
   RemoveCircleOutlineRounded,
+  ReplayRounded,
 } from '@mui/icons-material'
 import {
   Box,
+  Button,
   Chip,
   IconButton,
+  LinearProgress,
   Paper,
   Stack,
   Tooltip,
   Typography,
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
   PriorityChip,
@@ -50,13 +54,28 @@ import {
   unassignShipment,
 } from '../../redux/features/shipments/shipments.slice'
 import { useAppDispatch } from '../../redux/hooks'
-import type { Shipment } from '../../types/shipment'
+import type { Shipment, ShipmentPriority } from '../../types/shipment'
 import { formatCurrency } from '../../utils/formatters'
 
 const UNASSIGNED_POOL_ID = 'unassigned-pool'
 const DRIVER_QUEUE_ID = 'driver-queue'
+const MAX_RECOMMENDED_STOPS = 8
 
 type ContainerId = typeof UNASSIGNED_POOL_ID | typeof DRIVER_QUEUE_ID
+type PoolPriorityFilter = 'ALL' | ShipmentPriority
+
+const PRIORITY_RANK: Record<ShipmentPriority, number> = {
+  Express: 0,
+  Fragile: 1,
+  Standard: 2,
+}
+
+const POOL_FILTERS: { label: string; value: PoolPriorityFilter }[] = [
+  { label: 'All', value: 'ALL' },
+  { label: 'Express', value: 'Express' },
+  { label: 'Fragile', value: 'Fragile' },
+  { label: 'Standard', value: 'Standard' },
+]
 
 interface DispatchBoardProps {
   unassignedShipments: Shipment[]
@@ -74,6 +93,8 @@ export function DispatchBoard({
   const dispatch = useAppDispatch()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [overContainer, setOverContainer] = useState<ContainerId | null>(null)
+  const [priorityFilter, setPriorityFilter] =
+    useState<PoolPriorityFilter>('ALL')
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -82,15 +103,38 @@ export function DispatchBoard({
     }),
   )
 
+  const filteredPool = useMemo(() => {
+    const base =
+      priorityFilter === 'ALL'
+        ? unassignedShipments
+        : unassignedShipments.filter((s) => s.priority === priorityFilter)
+    return [...base].sort(
+      (a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority],
+    )
+  }, [unassignedShipments, priorityFilter])
+
   const poolIds = unassignedShipments.map((s) => s.id)
   const queueIds = driverQueue.map((s) => s.id)
+
+  const queueItemsCount = driverQueue.reduce((sum, s) => sum + s.itemCount, 0)
+  const queueCodTotal = driverQueue.reduce((sum, s) => sum + s.codTotal, 0)
+  const queueFailedCount = driverQueue.filter(
+    (s) => s.status === 'Failed',
+  ).length
+  const capacityPercent = Math.min(
+    100,
+    Math.round((driverQueue.length / MAX_RECOMMENDED_STOPS) * 100),
+  )
+  const isOverCapacity = driverQueue.length > MAX_RECOMMENDED_STOPS
 
   const activeShipment = activeId
     ? [...unassignedShipments, ...driverQueue].find((s) => s.id === activeId) ??
       null
     : null
 
-  const resolveContainer = (id: string | number | null | undefined): ContainerId | null => {
+  const resolveContainer = (
+    id: string | number | null | undefined,
+  ): ContainerId | null => {
     if (id == null) return null
     const key = String(id)
     if (key === UNASSIGNED_POOL_ID) return UNASSIGNED_POOL_ID
@@ -98,6 +142,34 @@ export function DispatchBoard({
     if (poolIds.includes(key)) return UNASSIGNED_POOL_ID
     if (queueIds.includes(key)) return DRIVER_QUEUE_ID
     return null
+  }
+
+  const handleSortExpressFirst = () => {
+    const sortedIds = [...driverQueue]
+      .sort((a, b) => {
+        const statusRank = (s: Shipment) =>
+          s.status === 'Delivered' ? 2 : s.status === 'Failed' ? 1 : 0
+        if (statusRank(a) !== statusRank(b)) {
+          return statusRank(a) - statusRank(b)
+        }
+        return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
+      })
+      .map((s) => s.id)
+    dispatch(reorderDriverQueue({ orderedIds: sortedIds }))
+    toast.success('Queue sorted: Express & pending stops first')
+  }
+
+  const handleReturnFailedToPool = () => {
+    const failedStops = driverQueue.filter((s) => s.status === 'Failed')
+    if (failedStops.length === 0) return
+    failedStops.forEach((stop) => {
+      dispatch(unassignShipment({ shipmentId: stop.id }))
+    })
+    toast.success(
+      `Returned ${failedStops.length} failed ${
+        failedStops.length === 1 ? 'stop' : 'stops'
+      } to pool for reassignment`,
+    )
   }
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -177,18 +249,53 @@ export function DispatchBoard({
       >
         <DropZoneColumn
           id={UNASSIGNED_POOL_ID}
-          title="Unassigned shipments pool"
-          subtitle="Drag a shipment to the right to assign it"
-          count={unassignedShipments.length}
+          title="Unassigned shipments"
+          subtitle="Sorted by urgency — drag to assign"
+          count={filteredPool.length}
           isOver={
             overContainer === UNASSIGNED_POOL_ID &&
             activeId !== null &&
             queueIds.includes(activeId)
           }
-          emptyMessage="All shipments are currently assigned."
+          emptyMessage={
+            unassignedShipments.length === 0
+              ? 'All shipments are currently assigned.'
+              : `No ${priorityFilter} shipments waiting in the pool.`
+          }
+          toolbar={
+            <Stack
+              direction="row"
+              spacing={0.75}
+              sx={{ flexWrap: 'wrap', gap: 0.75 }}
+            >
+              {POOL_FILTERS.map((filter) => {
+                const count =
+                  filter.value === 'ALL'
+                    ? unassignedShipments.length
+                    : unassignedShipments.filter(
+                        (s) => s.priority === filter.value,
+                      ).length
+                return (
+                  <Chip
+                    key={filter.value}
+                    label={`${filter.label} (${count})`}
+                    size="small"
+                    color={
+                      priorityFilter === filter.value ? 'primary' : 'default'
+                    }
+                    variant={
+                      priorityFilter === filter.value ? 'filled' : 'outlined'
+                    }
+                    onClick={() => setPriorityFilter(filter.value)}
+                    sx={{ fontVariantNumeric: 'tabular-nums' }}
+                  />
+                )
+              })}
+            </Stack>
+          }
         >
           <Stack spacing={1}>
-            {unassignedShipments.map((shipment) => (
+            {filteredPool.map((shipment) => (
               <DraggablePoolCard
                 key={shipment.id}
                 shipment={shipment}
@@ -199,7 +306,9 @@ export function DispatchBoard({
                       driverId: activeDriverId,
                     }),
                   )
-                  toast.success(`${shipment.trackingId} assigned to driver queue`)
+                  toast.success(
+                    `${shipment.trackingId} assigned to driver queue`,
+                  )
                 }}
                 onViewManifest={onViewManifest}
               />
@@ -209,7 +318,7 @@ export function DispatchBoard({
 
         <DropZoneColumn
           id={DRIVER_QUEUE_ID}
-          title="Active driver queue"
+          title="Active driver route"
           subtitle={activeDriverId}
           count={driverQueue.length}
           accent="primary"
@@ -219,6 +328,79 @@ export function DispatchBoard({
             (poolIds.includes(activeId) || queueIds.includes(activeId))
           }
           emptyMessage="Drop unassigned shipments here to build this driver's route."
+          toolbar={
+            <Stack spacing={1.25}>
+              <Box>
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    mb: 0.5,
+                    gap: 1,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: isOverCapacity ? 'warning.main' : 'text.secondary',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    Route load: {driverQueue.length}/{MAX_RECOMMENDED_STOPS}{' '}
+                    stops · {queueItemsCount} items ·{' '}
+                    {formatCurrency(queueCodTotal)}
+                  </Typography>
+                  {isOverCapacity && (
+                    <Typography
+                      variant="caption"
+                      sx={{ fontWeight: 700, color: 'warning.main' }}
+                    >
+                      Over recommended load
+                    </Typography>
+                  )}
+                </Stack>
+                <LinearProgress
+                  variant="determinate"
+                  value={capacityPercent}
+                  color={isOverCapacity ? 'warning' : 'primary'}
+                  sx={{ height: 5, borderRadius: 3 }}
+                />
+              </Box>
+
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ flexWrap: 'wrap', gap: 0.75 }}
+              >
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={driverQueue.length < 2}
+                  onClick={handleSortExpressFirst}
+                  startIcon={<BoltRounded fontSize="small" />}
+                  sx={{ py: 0.25, borderColor: 'divider' }}
+                >
+                  Sort Express first
+                </Button>
+
+                {queueFailedCount > 0 && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="error"
+                    onClick={handleReturnFailedToPool}
+                    startIcon={<ReplayRounded fontSize="small" />}
+                    sx={{ py: 0.25 }}
+                  >
+                    Unassign failed ({queueFailedCount})
+                  </Button>
+                )}
+              </Stack>
+            </Stack>
+          }
         >
           <SortableContext
             items={queueIds}
@@ -264,6 +446,7 @@ function DropZoneColumn({
   accent,
   isOver,
   emptyMessage,
+  toolbar,
   children,
 }: {
   id: ContainerId
@@ -273,6 +456,7 @@ function DropZoneColumn({
   accent?: 'primary'
   isOver: boolean
   emptyMessage: string
+  toolbar?: React.ReactNode
   children: React.ReactNode
 }) {
   const { setNodeRef } = useDroppable({ id })
@@ -327,10 +511,24 @@ function DropZoneColumn({
         />
       </Stack>
 
+      {toolbar && (
+        <Box
+          sx={{
+            px: 2,
+            py: 1.25,
+            borderBottom: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.default',
+          }}
+        >
+          {toolbar}
+        </Box>
+      )}
+
       <Box
         sx={{
           p: 1.5,
-          height: { xs: 300, lg: 360 },
+          height: { xs: 360, lg: 480 },
           overflowY: 'auto',
         }}
       >
@@ -370,20 +568,13 @@ function DraggablePoolCard({
   onQuickAssign: () => void
   onViewManifest?: (shipment: Shipment) => void
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } =
+  const { attributes, listeners, setNodeRef, isDragging } =
     useDraggable({ id: shipment.id })
-
-  const style = transform
-    ? {
-        transform: CSS.Translate.toString(transform),
-      }
-    : undefined
 
   return (
     <Box
       ref={setNodeRef}
-      style={style}
-      sx={{ opacity: isDragging ? 0.35 : 1 }}
+      sx={{ opacity: isDragging ? 0.3 : 1 }}
     >
       <DispatchCardBody
         shipment={shipment}
@@ -451,7 +642,10 @@ function SortableQueueCard({
                 e.stopPropagation()
                 onQuickUnassign()
               }}
-              sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+              sx={{
+                color: 'text.secondary',
+                '&:hover': { color: 'error.main' },
+              }}
             >
               <RemoveCircleOutlineRounded fontSize="small" />
             </IconButton>
@@ -569,11 +763,15 @@ function DispatchCardBody({
         <Stack
           direction="row"
           spacing={1}
-          sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 0.25 }}
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mt: 0.25,
+          }}
         >
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <TruncatedText
-              text={`${shipment.recipient.fullName} — ${shipment.recipient.address.city}`}
+              text={`${shipment.recipient.fullName} — ${shipment.recipient.address.city} · ${shipment.itemCount} items`}
               variant="caption"
               color="text.secondary"
             />

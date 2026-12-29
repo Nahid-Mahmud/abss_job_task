@@ -1,9 +1,9 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { AppShell } from './components/AppShell'
-import { TempWorkspaceView } from './components/TempWorkspaceView'
 import { AdminConsolePage } from './features/admin/AdminConsolePage'
 import { LoginPage } from './features/auth/LoginPage'
+import { DriverWorkspacePage } from './features/driver/DriverWorkspacePage'
 import {
   PublicOnlyRoute,
   RequireAuth,
@@ -31,7 +31,7 @@ const routes: RouteObject[] = [
         path: '/workspace',
         element: (
           <RequireRole allowedRoles={['user']}>
-            <TempWorkspaceView title="Driver Workspace (/workspace)" />
+            <DriverWorkspacePage />
           </RequireRole>
         ),
       },
