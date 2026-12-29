@@ -77,6 +77,15 @@ export function AppShell() {
     setMode(isDark ? 'light' : 'dark')
   }
 
+  const handleLogout = async () => {
+    try {
+      await signOut(auth)
+      toast.success('Signed out')
+    } catch {
+      toast.error('Could not sign out. Please try again.')
+    }
+  }
+
   const roleLabel = isAdmin ? 'Dispatch Manager' : 'Delivery Driver'
   const pageTitle = isAdmin ? 'Admin Console' : 'Driver Workspace'
   const avatarLetter = (user?.email?.[0] ?? (isAdmin ? 'A' : 'D')).toUpperCase()
@@ -217,7 +226,7 @@ export function AppShell() {
           >
             DispatchFlow
           </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap>
+          <Typography variant="caption" color="textSecondary" noWrap>
             {isAdmin ? 'Admin console' : 'Driver workspace'}
           </Typography>
         </Box>
@@ -226,7 +235,7 @@ export function AppShell() {
       <Box sx={{ flexGrow: 1, overflowY: 'auto', px: 1.5, py: 2 }}>
         <Typography
           variant="caption"
-          color="text.secondary"
+          color="textSecondary"
           sx={{ px: 1.25, mb: 1, display: 'block', fontWeight: 600 }}
         >
           {isAdmin ? 'Shipments' : 'Today'}
@@ -293,7 +302,7 @@ export function AppShell() {
       <Divider />
 
       <Box sx={{ p: 2 }}>
-        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', mb: 1.5 }}>
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
           <Avatar
             sx={{
               width: 34,
@@ -309,26 +318,11 @@ export function AppShell() {
             <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
               {roleLabel}
             </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap>
+            <Typography variant="caption" color="textSecondary" noWrap>
               {user?.email ?? ''}
             </Typography>
           </Box>
         </Stack>
-
-        <Button
-          fullWidth
-          variant="outlined"
-          color="inherit"
-          size="small"
-          startIcon={<LogoutRounded fontSize="small" />}
-          onClick={async () => {
-            await signOut(auth)
-            toast.success('Signed out')
-          }}
-          sx={{ borderColor: 'divider' }}
-        >
-          Logout
-        </Button>
       </Box>
     </Box>
   )
@@ -428,6 +422,14 @@ export function AppShell() {
                 variant="outlined"
                 sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
               />
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                noWrap
+                sx={{ display: { xs: 'none', md: 'block' }, maxWidth: 240 }}
+              >
+                {user?.email ?? ''}
+              </Typography>
               <Tooltip title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
                 <IconButton
                   onClick={toggleTheme}
@@ -440,6 +442,33 @@ export function AppShell() {
                   ) : (
                     <DarkModeRounded fontSize="small" />
                   )}
+                </IconButton>
+              </Tooltip>
+              <Button
+                variant="outlined"
+                color="inherit"
+                size="small"
+                startIcon={<LogoutRounded fontSize="small" />}
+                onClick={handleLogout}
+                sx={{
+                  borderColor: 'divider',
+                  display: { xs: 'none', sm: 'inline-flex' },
+                }}
+              >
+                Logout
+              </Button>
+              <Tooltip title="Logout">
+                <IconButton
+                  onClick={handleLogout}
+                  size="small"
+                  aria-label="Logout"
+                  sx={{
+                    border: 1,
+                    borderColor: 'divider',
+                    display: { sm: 'none' },
+                  }}
+                >
+                  <LogoutRounded fontSize="small" />
                 </IconButton>
               </Tooltip>
             </Stack>

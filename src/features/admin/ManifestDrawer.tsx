@@ -203,7 +203,7 @@ export function ManifestDrawer({ shipment, onClose }: ManifestDrawerProps) {
                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                   Parcel manifest
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" color="textSecondary">
                   {shipment.itemCount} {shipment.itemCount === 1 ? 'unit' : 'units'} across{' '}
                   {shipment.products.length}{' '}
                   {shipment.products.length === 1 ? 'SKU' : 'SKUs'}
@@ -215,7 +215,7 @@ export function ManifestDrawer({ shipment, onClose }: ManifestDrawerProps) {
                   variant="outlined"
                   sx={{ p: 3, textAlign: 'center', borderRadius: 1.5 }}
                 >
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" color="textSecondary">
                     No items recorded in this cart.
                   </Typography>
                 </Paper>
@@ -296,7 +296,7 @@ export function ManifestDrawer({ shipment, onClose }: ManifestDrawerProps) {
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            {formatCurrency(product.discountedTotal)}
+                            {formatCurrency(product.total)}
                           </TableCell>
                         </TableRow>
                       ))}

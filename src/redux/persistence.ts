@@ -43,11 +43,3 @@ export function savePersistedShipments(payload: PersistedShipmentsPayload): void
     // Ignore storage quota or private browsing errors
   }
 }
-
-export function clearPersistedShipments(): void {
-  try {
-    window.localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    // Ignore storage errors
-  }
-}

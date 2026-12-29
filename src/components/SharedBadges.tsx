@@ -101,7 +101,7 @@ export function FullPageLoader({ message = 'Loading...' }: { message?: string })
       }}
     >
       <CircularProgress size={36} />
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {message}
       </Typography>
     </Box>

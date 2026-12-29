@@ -2,6 +2,7 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
+  MeasuringStrategy,
   PointerSensor,
   closestCenter,
   useSensor,
@@ -132,6 +133,14 @@ export function SortableRouteList({
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(String(event.active.id))
+    // Keep row heights uniform while sorting. Only the spotlight stays open.
+    setExpandedIds((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).filter(
+          ([id]) => id === nextStop?.id || !activeIds.includes(id),
+        ),
+      ),
+    )
   }
 
   const handleDragCancel = () => {
@@ -156,6 +165,11 @@ export function SortableRouteList({
     commitActiveOrder(nextIds, msg)
   }
 
+  const handleDeliver = (stop: Shipment) => {
+    dispatch(updateShipmentStatus({ shipmentId: stop.id, status: 'Delivered' }))
+    toast.success(`${stop.trackingId} marked Delivered`)
+  }
+
   if (stops.length === 0) {
     return (
       <Paper
@@ -172,7 +186,7 @@ export function SortableRouteList({
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
           No deliveries assigned yet
         </Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           Ask the Dispatch Manager to assign stops from the admin board.
         </Typography>
       </Paper>
@@ -197,15 +211,7 @@ export function SortableRouteList({
             stop={nextStop}
             expanded={Boolean(expandedIds[nextStop.id])}
             onToggleManifest={() => toggleManifest(nextStop.id)}
-            onDeliver={() => {
-              dispatch(
-                updateShipmentStatus({
-                  shipmentId: nextStop.id,
-                  status: 'Delivered',
-                }),
-              )
-              toast.success(`${nextStop.trackingId} marked Delivered`)
-            }}
+            onDeliver={() => handleDeliver(nextStop)}
             onFail={() => onRequestFailNote(nextStop)}
           />
         ) : (
@@ -226,7 +232,7 @@ export function SortableRouteList({
             <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
               All active stops cleared
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="textSecondary">
               Reopen a stop below if another delivery attempt is needed.
             </Typography>
           </Paper>
@@ -260,7 +266,7 @@ export function SortableRouteList({
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                 Route sequence ({activeStops.length})
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="textSecondary">
                 Drag any stop to #1 to make it your next delivery
               </Typography>
             </Box>
@@ -289,7 +295,7 @@ export function SortableRouteList({
                   borderRadius: 1.5,
                 }}
               >
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="textSecondary">
                   No pending stops left in queue.
                 </Typography>
               </Box>
@@ -297,6 +303,9 @@ export function SortableRouteList({
               <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
+                measuring={{
+                  droppable: { strategy: MeasuringStrategy.Always },
+                }}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 onDragCancel={handleDragCancel}
@@ -312,7 +321,12 @@ export function SortableRouteList({
                         stop={stop}
                         position={index + 1}
                         isNext={index === 0}
+                        isSorting={activeId !== null}
+                        expanded={Boolean(expandedIds[stop.id])}
                         onPromote={() => handleMoveToNext(stop.id)}
+                        onToggleManifest={() => toggleManifest(stop.id)}
+                        onDeliver={() => handleDeliver(stop)}
+                        onFail={() => onRequestFailNote(stop)}
                       />
                     ))}
                   </Stack>
@@ -508,7 +522,7 @@ function NextStopSpotlight({
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
               {stop.recipient.fullName}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="textSecondary">
               {stop.recipient.companyName}
             </Typography>
           </Box>
@@ -533,15 +547,6 @@ function NextStopSpotlight({
               </Typography>
             </Stack>
           </Stack>
-
-          {stop.driverNote.trim() !== '' && (
-            <Alert severity="warning" variant="outlined" sx={{ py: 0.5 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                Note:{' '}
-              </Typography>
-              <Typography variant="caption">{stop.driverNote}</Typography>
-            </Alert>
-          )}
 
           <Divider />
 
@@ -607,12 +612,22 @@ function SortableCompactRow({
   stop,
   position,
   isNext,
+  isSorting,
+  expanded,
   onPromote,
+  onToggleManifest,
+  onDeliver,
+  onFail,
 }: {
   stop: Shipment
   position: number
   isNext: boolean
+  isSorting: boolean
+  expanded: boolean
   onPromote: () => void
+  onToggleManifest: () => void
+  onDeliver: () => void
+  onFail: () => void
 }) {
   const {
     attributes,
@@ -640,6 +655,68 @@ function SortableCompactRow({
         isNext={isNext}
         dragHandleProps={{ ...attributes, ...listeners }}
         onPromote={onPromote}
+        details={
+          // The spotlight card already carries these actions for stop #1.
+          isNext ? undefined : (
+            <>
+              <Stack
+                direction="row"
+                sx={{
+                  px: 1.25,
+                  pb: 1,
+                  gap: 1,
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={onToggleManifest}
+                  aria-expanded={expanded}
+                  startIcon={<Inventory2Outlined fontSize="small" />}
+                  endIcon={
+                    expanded ? (
+                      <ExpandLessRounded fontSize="small" />
+                    ) : (
+                      <ExpandMoreRounded fontSize="small" />
+                    )
+                  }
+                >
+                  Manifest ({stop.itemCount})
+                </Button>
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
+                    aria-label={`Deliver ${stop.trackingId}`}
+                    onClick={onDeliver}
+                  >
+                    Deliver
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="error"
+                    aria-label={`Fail ${stop.trackingId}`}
+                    onClick={onFail}
+                  >
+                    Fail
+                  </Button>
+                </Stack>
+              </Stack>
+              <Collapse
+                in={expanded}
+                timeout={isSorting ? 0 : 'auto'}
+                unmountOnExit
+              >
+                <Divider />
+                <ManifestTable stop={stop} />
+              </Collapse>
+            </>
+          )
+        }
       />
     </Box>
   )
@@ -652,6 +729,7 @@ function CompactRowShell({
   isOverlay = false,
   dragHandleProps,
   onPromote,
+  details,
 }: {
   stop: Shipment
   position: number
@@ -659,124 +737,139 @@ function CompactRowShell({
   isOverlay?: boolean
   dragHandleProps?: React.HTMLAttributes<HTMLElement>
   onPromote?: () => void
+  details?: React.ReactNode
 }) {
   return (
     <Paper
       variant="outlined"
       sx={(theme) => ({
-        px: 1.25,
-        py: 1,
         borderRadius: 1.5,
+        overflow: 'hidden',
         bgcolor: isNext
           ? alpha(theme.palette.primary.main, 0.04)
           : 'background.paper',
         borderColor: isOverlay || isNext ? 'primary.main' : 'divider',
         boxShadow: isOverlay ? theme.shadows[6] : 'none',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1,
         minWidth: 0,
       })}
     >
       <Box
-        {...dragHandleProps}
-        aria-label={`Drag ${stop.trackingId}`}
         sx={{
+          px: 1.25,
+          py: 1,
           display: 'flex',
           alignItems: 'center',
-          color: 'text.disabled',
-          cursor: isOverlay ? 'grabbing' : 'grab',
-          touchAction: 'none',
-          flexShrink: 0,
-          '&:hover': { color: 'text.secondary' },
+          gap: 1,
+          minWidth: 0,
         }}
       >
-        <DragIndicatorRounded fontSize="small" />
-      </Box>
-
-      <Box
-        sx={{
-          minWidth: 26,
-          height: 24,
-          px: 0.5,
-          borderRadius: 1,
-          bgcolor: isNext ? 'primary.main' : 'action.hover',
-          color: isNext ? 'primary.contrastText' : 'text.primary',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
-        <Typography
-          variant="caption"
-          sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
+        <Box
+          {...dragHandleProps}
+          aria-label={`Drag ${stop.trackingId}`}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            color: 'text.disabled',
+            cursor: isOverlay ? 'grabbing' : 'grab',
+            touchAction: 'none',
+            flexShrink: 0,
+            '&:hover': { color: 'text.secondary' },
+          }}
         >
-          #{position}
-        </Typography>
-      </Box>
+          <DragIndicatorRounded fontSize="small" />
+        </Box>
 
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack
-          direction="row"
-          spacing={0.75}
-          sx={{ alignItems: 'center', minWidth: 0 }}
+        <Box
+          sx={{
+            minWidth: 26,
+            height: 24,
+            px: 0.5,
+            borderRadius: 1,
+            bgcolor: isNext ? 'primary.main' : 'action.hover',
+            color: isNext ? 'primary.contrastText' : 'text.primary',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
         >
           <Typography
-            variant="body2"
-            sx={{
-              fontWeight: 700,
-              fontVariantNumeric: 'tabular-nums',
-              whiteSpace: 'nowrap',
-            }}
+            variant="caption"
+            sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
           >
-            {stop.trackingId}
+            #{position}
           </Typography>
-          <PriorityChip priority={stop.priority} />
-          {isNext && (
+        </Box>
+
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack
+            direction="row"
+            spacing={0.75}
+            sx={{ alignItems: 'center', minWidth: 0 }}
+          >
             <Typography
-              variant="caption"
+              variant="body2"
               sx={{
                 fontWeight: 700,
-                color: 'primary.main',
+                fontVariantNumeric: 'tabular-nums',
                 whiteSpace: 'nowrap',
               }}
             >
-              Next
+              {stop.trackingId}
             </Typography>
-          )}
-        </Stack>
-        <TruncatedText
-          text={`${stop.recipient.fullName} — ${stop.recipient.address.city}`}
+            <PriorityChip priority={stop.priority} />
+            {isNext && (
+              <Typography
+                variant="caption"
+                sx={{
+                  fontWeight: 700,
+                  color: 'primary.main',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Next
+              </Typography>
+            )}
+          </Stack>
+          <TruncatedText
+            text={stop.recipient.fullName}
+            variant="caption"
+            fontWeight={600}
+          />
+          <TruncatedText
+            text={`${stop.recipient.address.address}, ${stop.recipient.address.city}`}
+            variant="caption"
+            color="textSecondary"
+          />
+        </Box>
+
+        <Typography
           variant="caption"
-          color="text.secondary"
-        />
+          sx={{
+            fontWeight: 700,
+            fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+          }}
+        >
+          {formatCurrency(stop.codTotal)}
+        </Typography>
+
+        {!isOverlay && !isNext && onPromote && (
+          <Tooltip title="Move to Next stop (#1)">
+            <IconButton
+              size="small"
+              aria-label={`Move ${stop.trackingId} to next stop`}
+              onClick={onPromote}
+              sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' } }}
+            >
+              <VerticalAlignTopRounded fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
       </Box>
 
-      <Typography
-        variant="caption"
-        sx={{
-          fontWeight: 700,
-          fontVariantNumeric: 'tabular-nums',
-          whiteSpace: 'nowrap',
-          flexShrink: 0,
-        }}
-      >
-        {formatCurrency(stop.codTotal)}
-      </Typography>
-
-      {!isOverlay && !isNext && onPromote && (
-        <Tooltip title="Move to Next stop (#1)">
-          <IconButton
-            size="small"
-            aria-label={`Move ${stop.trackingId} to next stop`}
-            onClick={onPromote}
-            sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' } }}
-          >
-            <VerticalAlignTopRounded fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      )}
+      {details}
     </Paper>
   )
 }
@@ -822,7 +915,7 @@ function FinishedStopRow({
                 <PriorityChip priority={stop.priority} />
                 <Typography
                   variant="caption"
-                  color="text.secondary"
+                  color="textSecondary"
                   sx={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {formatCurrency(stop.codTotal)}
@@ -830,9 +923,9 @@ function FinishedStopRow({
               </Stack>
 
               <TruncatedText
-                text={`${stop.recipient.fullName} — ${stop.recipient.address.city}`}
+                text={`${stop.recipient.fullName} — ${stop.recipient.address.address}, ${stop.recipient.address.city}`}
                 variant="caption"
-                color="text.secondary"
+                color="textSecondary"
               />
             </Box>
 
@@ -882,6 +975,9 @@ function FinishedStopRow({
 }
 
 function ManifestTable({ stop }: { stop: Shipment }) {
+  const grossSubtotal = stop.products.reduce((sum, item) => sum + item.total, 0)
+  const discount = Math.max(0, grossSubtotal - stop.codTotal)
+
   return (
     <Box sx={{ bgcolor: 'background.default', p: { xs: 1.5, sm: 2 } }}>
       <TableContainer
@@ -932,10 +1028,25 @@ function ManifestTable({ stop }: { stop: Shipment }) {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {formatCurrency(product.discountedTotal)}
+                  {formatCurrency(product.total)}
                 </TableCell>
               </TableRow>
             ))}
+            {discount > 0.005 && (
+              <TableRow>
+                <TableCell colSpan={3}>Discount applied</TableCell>
+                <TableCell
+                  align="right"
+                  sx={{
+                    color: 'success.main',
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  -{formatCurrency(discount)}
+                </TableCell>
+              </TableRow>
+            )}
             <TableRow sx={{ bgcolor: 'action.hover' }}>
               <TableCell sx={{ fontWeight: 700 }}>
                 Total ({stop.itemCount}{' '}

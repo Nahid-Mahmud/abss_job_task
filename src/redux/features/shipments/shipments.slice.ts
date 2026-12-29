@@ -42,17 +42,25 @@ function getDriverQueueIds(state: ShipmentsState, driverId: string): string[] {
     .sort((a, b) => state.entities[a].routeOrder - state.entities[b].routeOrder)
 }
 
+/**
+ * Renumbers a driver's queue from 1. Pending stops always come before finished
+ * ones, so stop #1 is the driver's next delivery in both the admin and driver
+ * views. The given order is kept within each group.
+ */
 function reindexDriverQueue(
   state: ShipmentsState,
   driverId: string,
-  orderedIds?: string[],
+  orderedIds: string[] = getDriverQueueIds(state, driverId),
 ): void {
-  const queueIds = orderedIds ?? getDriverQueueIds(state, driverId)
+  const isPending = (id: string) =>
+    state.entities[id].status === 'Out for Delivery'
+
+  const queueIds = [
+    ...orderedIds.filter(isPending),
+    ...orderedIds.filter((id) => !isPending(id)),
+  ]
   queueIds.forEach((id, index) => {
-    const shipment = state.entities[id]
-    if (shipment) {
-      shipment.routeOrder = index + 1
-    }
+    state.entities[id].routeOrder = index + 1
   })
 }
 
@@ -65,7 +73,8 @@ const shipmentsSlice = createSlice({
       state.error = null
     },
     setSeedError(state, action: PayloadAction<string>) {
-      state.loadStatus = 'failed'
+      // A failed reset keeps the existing data usable.
+      state.loadStatus = state.seeded ? 'succeeded' : 'failed'
       state.error = action.payload
     },
     hydrateSeedShipments(
@@ -82,6 +91,7 @@ const shipmentsSlice = createSlice({
         state.entities[shipment.id] = shipment
       })
       state.seeded = true
+      state.filters = initialFilters
       state.loadStatus = 'succeeded'
       state.error = null
     },
@@ -124,11 +134,13 @@ const shipmentsSlice = createSlice({
     },
     unassignShipment(state, action: PayloadAction<{ shipmentId: string }>) {
       const shipment = state.entities[action.payload.shipmentId]
-      if (!shipment) return
+      // Returning a delivered stop to the pool would erase the delivery.
+      if (!shipment || shipment.status === 'Delivered') return
 
       const prevDriverId = shipment.assignedDriverId
       shipment.assignedDriverId = null
       shipment.status = 'Unassigned'
+      shipment.driverNote = ''
       shipment.routeOrder = 0
       shipment.updatedAt = new Date().toISOString()
 
@@ -138,12 +150,18 @@ const shipmentsSlice = createSlice({
     },
     reorderDriverQueue(state, action: PayloadAction<{ orderedIds: string[] }>) {
       const now = new Date().toISOString()
-      action.payload.orderedIds.forEach((id, index) => {
-        const shipment = state.entities[id]
-        if (shipment) {
-          shipment.routeOrder = index + 1
-          shipment.updatedAt = now
-        }
+      const currentIds = getDriverQueueIds(state, state.activeDriverId)
+      const requestedIds = action.payload.orderedIds.filter((id) =>
+        currentIds.includes(id),
+      )
+      const missingIds = currentIds.filter((id) => !requestedIds.includes(id))
+
+      reindexDriverQueue(state, state.activeDriverId, [
+        ...requestedIds,
+        ...missingIds,
+      ])
+      currentIds.forEach((id) => {
+        state.entities[id].updatedAt = now
       })
     },
     updateShipmentStatus(
@@ -159,20 +177,25 @@ const shipmentsSlice = createSlice({
       if (!shipment) return
 
       const prevDriverId = shipment.assignedDriverId
+      const statusChanged = shipment.status !== status
       shipment.status = status
-      if (driverNote !== undefined) {
-        shipment.driverNote = driverNote
-      }
+      // A note describes one failed attempt, so it must not outlive it.
+      shipment.driverNote =
+        status === 'Failed' ? (driverNote ?? shipment.driverNote) : ''
       shipment.updatedAt = new Date().toISOString()
 
       if (status === 'Unassigned') {
         shipment.assignedDriverId = null
         shipment.routeOrder = 0
         if (prevDriverId) reindexDriverQueue(state, prevDriverId)
-      } else if (!shipment.assignedDriverId) {
-        shipment.assignedDriverId = state.activeDriverId
-        const queue = getDriverQueueIds(state, state.activeDriverId)
-        reindexDriverQueue(state, state.activeDriverId, queue)
+      } else if (statusChanged) {
+        // Join the end of the matching group: pending or finished.
+        const driverId = prevDriverId ?? state.activeDriverId
+        shipment.assignedDriverId = driverId
+        const otherIds = getDriverQueueIds(state, driverId).filter(
+          (id) => id !== shipmentId,
+        )
+        reindexDriverQueue(state, driverId, [...otherIds, shipmentId])
       }
     },
     updateShipmentPriority(
@@ -190,9 +213,6 @@ const shipmentsSlice = createSlice({
     resetFilters(state) {
       state.filters = initialFilters
     },
-    resetShipmentsState() {
-      return initialState
-    },
   },
 })
 
@@ -208,7 +228,6 @@ export const {
   updateShipmentPriority,
   setFilters,
   resetFilters,
-  resetShipmentsState,
 } = shipmentsSlice.actions
 
 export default shipmentsSlice.reducer

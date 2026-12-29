@@ -113,7 +113,7 @@ export function MasterShipmentTable({
   }
 
   const handleStatusChange = (shipment: Shipment, nextStatus: ShipmentStatus) => {
-    if (nextStatus === 'Failed' && !shipment.driverNote.trim()) {
+    if (nextStatus === 'Failed') {
       onRequestFailNote(shipment)
       return
     }
@@ -177,7 +177,7 @@ export function MasterShipmentTable({
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
               Master shipment table
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="textSecondary">
               Showing {rows.length} of {totalCount} shipments
             </Typography>
           </Box>
@@ -310,7 +310,7 @@ export function MasterShipmentTable({
       <Box sx={{ display: { xs: 'block', md: 'none' } }}>
         {paginatedRows.length === 0 ? (
           <Box sx={{ px: 2, py: 5, textAlign: 'center' }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="textSecondary">
               No shipments match the current search or filter criteria.
             </Typography>
           </Box>
@@ -351,7 +351,7 @@ export function MasterShipmentTable({
                     <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
                       {shipment.recipient.fullName}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" noWrap>
+                    <Typography variant="caption" color="textSecondary" noWrap>
                       {shipment.recipient.companyName}
                     </Typography>
                   </Box>
@@ -366,7 +366,7 @@ export function MasterShipmentTable({
                       <TruncatedText
                         text={`${shipment.recipient.address.address}, ${shipment.recipient.address.city} ${shipment.recipient.address.postalCode}`}
                         variant="caption"
-                        color="text.secondary"
+                        color="textSecondary"
                       />
                     </Stack>
                     <Stack
@@ -387,7 +387,7 @@ export function MasterShipmentTable({
                   <TruncatedText
                     text={buildManifestSummary(shipment)}
                     variant="caption"
-                    color="text.secondary"
+                    color="textSecondary"
                   />
 
                   <Stack direction="row" spacing={1} sx={{ pt: 0.25 }}>
@@ -523,7 +523,7 @@ export function MasterShipmentTable({
             {paginatedRows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} sx={{ py: 5, textAlign: 'center' }}>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" color="textSecondary">
                     No shipments match the current search or filter criteria.
                   </Typography>
                 </TableCell>
@@ -559,7 +559,7 @@ export function MasterShipmentTable({
                     <TruncatedText
                       text={shipment.recipient.companyName}
                       variant="caption"
-                      color="text.secondary"
+                      color="textSecondary"
                     />
                   </TableCell>
 

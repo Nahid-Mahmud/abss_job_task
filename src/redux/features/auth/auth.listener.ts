@@ -13,16 +13,20 @@ import {
 } from '../shipments/shipments.slice'
 import { clearAuthUser, setAuthError, setAuthUser } from './auth.slice'
 
+/**
+ * Loads seed data from DummyJSON. With `force`, existing shipments are replaced
+ * only after both requests succeed. Resolves to false when loading failed.
+ */
 export async function seedShipmentsIfNeeded(
   dispatch: AppDispatch,
   getState: () => RootState,
   options?: { force?: boolean },
-): Promise<void> {
+): Promise<boolean> {
   const { shipments } = getState()
   const force = options?.force ?? false
 
   if (!force && shipments.seeded && shipments.ids.length > 0) {
-    return
+    return true
   }
 
   dispatch(setSeedLoading())
@@ -47,6 +51,7 @@ export async function seedShipmentsIfNeeded(
     )
 
     dispatch(hydrateSeedShipments({ shipments: mapped, force }))
+    return true
   } catch (err) {
     const message =
       err instanceof Error
@@ -54,6 +59,7 @@ export async function seedShipmentsIfNeeded(
         : getErrorMessage(err, 'Failed to load shipment seed data from DummyJSON.')
     dispatch(setSeedError(message))
     toast.error(message)
+    return false
   }
 }
 

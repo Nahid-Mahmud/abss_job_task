@@ -14,13 +14,14 @@ import {
 } from '@mui/material'
 import {
   LocalShippingRounded,
+  LoginRounded,
   VisibilityOffRounded,
   VisibilityRounded,
 } from '@mui/icons-material'
 import { FirebaseError } from 'firebase/app'
 import { signInWithEmailAndPassword } from 'firebase/auth'
 import { toast } from 'sonner'
-import { DEMO_ACCOUNTS } from '../../config/authConfig'
+import { DEMO_ACCOUNTS, resolveUserRole } from '../../config/authConfig'
 import { auth } from '../../config/firebase'
 import { setAuthError } from '../../redux/features/auth/auth.slice'
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
@@ -45,6 +46,14 @@ function mapFirebaseError(error: unknown): string {
   return 'Sign-in failed. Please try again.'
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function getEmailError(email: string): string | null {
+  if (!email) return 'Email is required.'
+  if (!EMAIL_PATTERN.test(email)) return 'Enter a valid email address.'
+  return null
+}
+
 export function LoginPage() {
   const dispatch = useAppDispatch()
   const authError = useAppSelector((state) => state.auth.error)
@@ -53,29 +62,37 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [touched, setTouched] = useState({ email: false, password: false })
+
+  const trimmedEmail = email.trim()
+  const emailError = getEmailError(trimmedEmail)
+  const passwordError = password ? null : 'Password is required.'
 
   const handleFill = (role: 'admin' | 'user') => {
     const account = DEMO_ACCOUNTS[role]
     setEmail(account.email)
     setPassword(account.password)
+    setTouched({ email: false, password: false })
     dispatch(setAuthError(null))
   }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
 
-    const trimmedEmail = email.trim()
-    if (!trimmedEmail || !password) {
-      dispatch(setAuthError('Email and password are required.'))
-      return
-    }
+    setTouched({ email: true, password: true })
+    if (emailError || passwordError) return
 
     setSubmitting(true)
     dispatch(setAuthError(null))
 
     try {
-      await signInWithEmailAndPassword(auth, trimmedEmail, password)
-      toast.success('Signed in successfully')
+      const { user } = await signInWithEmailAndPassword(
+        auth,
+        trimmedEmail,
+        password,
+      )
+      // The auth listener rejects and signs out accounts without a role.
+      if (resolveUserRole(user.email)) toast.success('Signed in successfully')
     } catch (error) {
       const message = mapFirebaseError(error)
       dispatch(setAuthError(message))
@@ -131,7 +148,7 @@ export function LoginPage() {
               >
                 DispatchFlow
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="textSecondary">
                 Logistics & Delivery Route Console
               </Typography>
             </Box>
@@ -150,6 +167,9 @@ export function LoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                error={touched.email && Boolean(emailError)}
+                helperText={touched.email ? emailError : null}
                 autoComplete="email"
                 fullWidth
                 required
@@ -161,6 +181,11 @@ export function LoginPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, password: true }))
+                }
+                error={touched.password && Boolean(passwordError)}
+                helperText={touched.password ? passwordError : null}
                 autoComplete="current-password"
                 fullWidth
                 required
@@ -194,7 +219,9 @@ export function LoginPage() {
                 variant="contained"
                 size="large"
                 fullWidth
-                disabled={submitting}
+                loading={submitting}
+                loadingPosition="start"
+                startIcon={<LoginRounded />}
               >
                 {submitting ? 'Signing in...' : 'Sign In'}
               </Button>
@@ -202,8 +229,8 @@ export function LoginPage() {
           </Box>
 
           <Divider>
-            <Typography variant="caption" color="text.secondary">
-              DEMO ACCOUNTS
+            <Typography variant="caption" color="textSecondary">
+              FILL DEMO CREDENTIALS
             </Typography>
           </Divider>
 
@@ -214,7 +241,7 @@ export function LoginPage() {
               disabled={submitting}
               onClick={() => handleFill('admin')}
             >
-              Fill Admin
+              Fill Admin Demo
             </Button>
             <Button
               variant="outlined"
@@ -222,7 +249,7 @@ export function LoginPage() {
               disabled={submitting}
               onClick={() => handleFill('user')}
             >
-              Fill Driver
+              Fill Driver Demo
             </Button>
           </Stack>
         </Stack>

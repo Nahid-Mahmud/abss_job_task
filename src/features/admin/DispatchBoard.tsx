@@ -3,13 +3,17 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
-  closestCorners,
+  closestCenter,
+  getFirstCollision,
+  pointerWithin,
+  rectIntersection,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
 import type {
+  CollisionDetection,
   DragEndEvent,
   DragOverEvent,
   DragStartEvent,
@@ -144,6 +148,36 @@ export function DispatchBoard({
     return null
   }
 
+  /**
+   * Picks the column first, then the nearest card in the driver queue. A drop
+   * inside the pool therefore never resolves to a queue card, and a drop
+   * outside both columns resolves to nothing.
+   */
+  const detectCollision: CollisionDetection = (args) => {
+    const columnArgs = {
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        ({ id }) => id === UNASSIGNED_POOL_ID || id === DRIVER_QUEUE_ID,
+      ),
+    }
+    // Keyboard dragging has no pointer position.
+    const columnHits = args.pointerCoordinates
+      ? pointerWithin(columnArgs)
+      : rectIntersection(columnArgs)
+
+    if (getFirstCollision(columnHits, 'id') !== DRIVER_QUEUE_ID) {
+      return columnHits
+    }
+
+    const cardHits = closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(({ id }) =>
+        queueIds.includes(String(id)),
+      ),
+    })
+    return cardHits.length > 0 ? cardHits : columnHits
+  }
+
   const handleSortExpressFirst = () => {
     const sortedIds = [...driverQueue]
       .sort((a, b) => {
@@ -201,12 +235,18 @@ export function DispatchBoard({
     if (!source || !target) return
 
     if (source === UNASSIGNED_POOL_ID && target === DRIVER_QUEUE_ID) {
-      const targetIndex = queueIds.indexOf(overId)
+      const overIndex = queueIds.indexOf(overId)
+      const draggedRect = active.rect.current.translated
+      const isBelowTarget =
+        draggedRect !== null &&
+        draggedRect.top + draggedRect.height / 2 >
+          over.rect.top + over.rect.height / 2
+      const targetIndex = isBelowTarget ? overIndex + 1 : overIndex
       dispatch(
         assignToDriver({
           shipmentId: draggedId,
           driverId: activeDriverId,
-          targetIndex: targetIndex >= 0 ? targetIndex : undefined,
+          targetIndex: overIndex >= 0 ? targetIndex : undefined,
         }),
       )
       toast.success(`${draggedId} assigned to driver queue`)
@@ -222,8 +262,19 @@ export function DispatchBoard({
     if (source === DRIVER_QUEUE_ID && target === DRIVER_QUEUE_ID) {
       if (draggedId === overId) return
       const oldIndex = queueIds.indexOf(draggedId)
-      const newIndex = queueIds.indexOf(overId)
-      if (oldIndex < 0 || newIndex < 0) return
+      const overIndex = queueIds.indexOf(overId)
+      if (oldIndex < 0 || overIndex < 0) return
+
+      // Pending stops stay ahead of finished ones, as the slice enforces.
+      const pendingCount = driverQueue.filter(
+        (s) => s.status === 'Out for Delivery',
+      ).length
+      const newIndex =
+        driverQueue[oldIndex].status === 'Out for Delivery'
+          ? Math.min(overIndex, pendingCount - 1)
+          : Math.max(overIndex, pendingCount)
+      if (newIndex === oldIndex) return
+
       const orderedIds = arrayMove(queueIds, oldIndex, newIndex)
       dispatch(reorderDriverQueue({ orderedIds }))
       toast.success(`${draggedId} moved to stop #${newIndex + 1}`)
@@ -233,7 +284,7 @@ export function DispatchBoard({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={detectCollision}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -498,7 +549,7 @@ function DropZoneColumn({
           <TruncatedText
             text={subtitle}
             variant="caption"
-            color="text.secondary"
+            color="textSecondary"
           />
         </Box>
 
@@ -528,7 +579,10 @@ function DropZoneColumn({
       <Box
         sx={{
           p: 1.5,
-          height: { xs: 360, lg: 480 },
+          // Grows to match the neighbouring column when its toolbar is taller.
+          flex: '1 0 320px',
+          height: 320,
+          minHeight: 0,
           overflowY: 'auto',
         }}
       >
@@ -547,7 +601,7 @@ function DropZoneColumn({
               borderRadius: 1.5,
             }}
           >
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="textSecondary">
               {emptyMessage}
             </Typography>
           </Box>
@@ -609,6 +663,7 @@ function SortableQueueCard({
   onQuickUnassign: () => void
   onViewManifest?: (shipment: Shipment) => void
 }) {
+  const isDelivered = shipment.status === 'Delivered'
   const {
     attributes,
     listeners,
@@ -616,7 +671,10 @@ function SortableQueueCard({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: shipment.id })
+  } = useSortable({
+    id: shipment.id,
+    disabled: { draggable: isDelivered },
+  })
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -632,24 +690,27 @@ function SortableQueueCard({
       <DispatchCardBody
         shipment={shipment}
         showRouteOrder
+        dragDisabled={isDelivered}
         dragHandleProps={{ ...attributes, ...listeners }}
         action={
-          <Tooltip title="Return to unassigned pool">
-            <IconButton
-              size="small"
-              aria-label={`Unassign ${shipment.trackingId}`}
-              onClick={(e) => {
-                e.stopPropagation()
-                onQuickUnassign()
-              }}
-              sx={{
-                color: 'text.secondary',
-                '&:hover': { color: 'error.main' },
-              }}
-            >
-              <RemoveCircleOutlineRounded fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          isDelivered ? undefined : (
+            <Tooltip title="Return to unassigned pool">
+              <IconButton
+                size="small"
+                aria-label={`Unassign ${shipment.trackingId}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onQuickUnassign()
+                }}
+                sx={{
+                  color: 'text.secondary',
+                  '&:hover': { color: 'error.main' },
+                }}
+              >
+                <RemoveCircleOutlineRounded fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )
         }
         onViewManifest={onViewManifest}
       />
@@ -661,6 +722,7 @@ function DispatchCardBody({
   shipment,
   showRouteOrder = false,
   isOverlay = false,
+  dragDisabled = false,
   dragHandleProps,
   action,
   onViewManifest,
@@ -668,6 +730,7 @@ function DispatchCardBody({
   shipment: Shipment
   showRouteOrder?: boolean
   isOverlay?: boolean
+  dragDisabled?: boolean
   dragHandleProps?: React.HTMLAttributes<HTMLElement>
   action?: React.ReactNode
   onViewManifest?: (shipment: Shipment) => void
@@ -695,8 +758,9 @@ function DispatchCardBody({
           display: 'flex',
           alignItems: 'center',
           color: 'text.disabled',
-          cursor: isOverlay ? 'grabbing' : 'grab',
-          touchAction: 'none',
+          cursor: dragDisabled ? 'default' : isOverlay ? 'grabbing' : 'grab',
+          opacity: dragDisabled ? 0.4 : 1,
+          touchAction: dragDisabled ? 'auto' : 'none',
           flexShrink: 0,
           '&:hover': { color: 'text.secondary' },
         }}
@@ -773,7 +837,7 @@ function DispatchCardBody({
             <TruncatedText
               text={`${shipment.recipient.fullName} — ${shipment.recipient.address.city} · ${shipment.itemCount} items`}
               variant="caption"
-              color="text.secondary"
+              color="textSecondary"
             />
           </Box>
           <Typography

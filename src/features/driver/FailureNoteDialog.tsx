@@ -58,7 +58,7 @@ function FailureNoteForm({
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             Record why delivery could not be completed. This note is visible in
             both the driver route and admin manifest.
           </Typography>

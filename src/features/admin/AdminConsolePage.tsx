@@ -1,5 +1,4 @@
 import {
-  Box,
   Button,
   CircularProgress,
   Dialog,
@@ -8,11 +7,8 @@ import {
   DialogTitle,
   Paper,
   Stack,
-  Tab,
-  Tabs,
   Typography,
 } from '@mui/material'
-import { TableRowsOutlined, ViewKanbanOutlined } from '@mui/icons-material'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ErrorState } from '../../components/ErrorState'
@@ -28,12 +24,8 @@ import {
   selectUnassignedShipments,
   selectUniqueCities,
 } from '../../redux/features/shipments/shipments.selectors'
-import {
-  resetShipmentsState,
-  updateShipmentStatus,
-} from '../../redux/features/shipments/shipments.slice'
+import { updateShipmentStatus } from '../../redux/features/shipments/shipments.slice'
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
-import { clearPersistedShipments } from '../../redux/persistence'
 import store from '../../redux/store'
 import type { Shipment } from '../../types/shipment'
 import { formatCurrency } from '../../utils/formatters'
@@ -56,7 +48,6 @@ export function AdminConsolePage() {
   const [manifestTargetId, setManifestTargetId] = useState<string | null>(null)
   const [resetDialogOpen, setResetDialogOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
-  const [activeTab, setActiveTab] = useState<'table' | 'board'>('table')
 
   const manifestTarget = manifestTargetId
     ? allShipments.find((s) => s.id === manifestTargetId) ?? null
@@ -73,11 +64,11 @@ export function AdminConsolePage() {
   const handleConfirmReset = async () => {
     setResetDialogOpen(false)
     setResetting(true)
-    clearPersistedShipments()
-    dispatch(resetShipmentsState())
-    await seedShipmentsIfNeeded(dispatch, store.getState, { force: true })
+    const restored = await seedShipmentsIfNeeded(dispatch, store.getState, { force: true })
     setResetting(false)
-    toast.success('Demo data restored to initial 20 shipments')
+    if (restored) {
+      toast.success('Demo data restored to initial 20 shipments')
+    }
   }
 
   if (loadStatus === 'loading' && !seeded) {
@@ -95,7 +86,7 @@ export function AdminConsolePage() {
         }}
       >
         <CircularProgress size={32} />
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           Loading shipment manifest data...
         </Typography>
       </Paper>
@@ -125,7 +116,7 @@ export function AdminConsolePage() {
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
             Dispatch control
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             Assign routes, monitor delivery status, and inspect parcel manifests.
           </Typography>
         </div>
@@ -152,52 +143,23 @@ export function AdminConsolePage() {
         </Stack>
       </Stack>
 
-      {loadStatus === 'failed' && error && (
-        <ErrorState message={error} onRetry={handleRetrySeed} />
-      )}
+      <DispatchBoard
+        unassignedShipments={unassignedShipments}
+        driverQueue={driverQueue}
+        activeDriverId={activeDriverId}
+        onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
+      />
 
-      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-        <Tabs
-          value={activeTab}
-          onChange={(_, next: 'table' | 'board') => setActiveTab(next)}
-          aria-label="Admin console views"
-        >
-          <Tab
-            value="table"
-            label={`Master table (${allShipments.length})`}
-            icon={<TableRowsOutlined fontSize="small" />}
-            iconPosition="start"
-            sx={{ minHeight: 44 }}
-          />
-          <Tab
-            value="board"
-            label={`Dispatch board (${driverQueue.length} assigned)`}
-            icon={<ViewKanbanOutlined fontSize="small" />}
-            iconPosition="start"
-            sx={{ minHeight: 44 }}
-          />
-        </Tabs>
-      </Box>
-
-      {activeTab === 'board' ? (
-        <DispatchBoard
-          unassignedShipments={unassignedShipments}
-          driverQueue={driverQueue}
-          activeDriverId={activeDriverId}
-          onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
-        />
-      ) : (
-        <MasterShipmentTable
-          rows={filteredShipments}
-          totalCount={allShipments.length}
-          cities={cities}
-          filters={filters}
-          onRequestFailNote={(shipment) => setFailTarget(shipment)}
-          onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
-          onRequestResetDemo={() => setResetDialogOpen(true)}
-          resetting={resetting}
-        />
-      )}
+      <MasterShipmentTable
+        rows={filteredShipments}
+        totalCount={allShipments.length}
+        cities={cities}
+        filters={filters}
+        onRequestFailNote={(shipment) => setFailTarget(shipment)}
+        onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
+        onRequestResetDemo={() => setResetDialogOpen(true)}
+        resetting={resetting}
+      />
 
       <ManifestDrawer
         shipment={manifestTarget}
@@ -232,7 +194,7 @@ export function AdminConsolePage() {
       >
         <DialogTitle sx={{ fontWeight: 700 }}>Reset demo data?</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             This clears all local edits and restores the initial 20 seeded
             shipments (4 assigned stops, 16 unassigned).
           </Typography>
@@ -261,7 +223,7 @@ function StatInline({
 }) {
   return (
     <Stack spacing={0.1}>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" color="textSecondary">
         {label}
       </Typography>
       <Typography

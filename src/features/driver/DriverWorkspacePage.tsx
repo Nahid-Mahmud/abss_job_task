@@ -50,7 +50,7 @@ export function DriverWorkspacePage() {
         }}
       >
         <CircularProgress size={32} />
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           Loading assigned route...
         </Typography>
       </Paper>
@@ -75,15 +75,11 @@ export function DriverWorkspacePage() {
         >
           My route
         </Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           Drag stops to reorder your sequence, inspect manifests, and update
           delivery outcomes.
         </Typography>
       </div>
-
-      {loadStatus === 'failed' && error && (
-        <ErrorState message={error} onRetry={handleRetrySeed} />
-      )}
 
       <Box
         sx={{
@@ -111,7 +107,7 @@ export function DriverWorkspacePage() {
             bgcolor: 'background.paper',
           }}
         >
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" color="textSecondary">
             Completed deliveries
           </Typography>
           <Typography
@@ -197,7 +193,7 @@ function KpiCard({
         bgcolor: 'background.paper',
       }}
     >
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" color="textSecondary">
         {label}
       </Typography>
       <Typography
@@ -211,7 +207,7 @@ function KpiCard({
       >
         {value}
       </Typography>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" color="textSecondary">
         {helper}
       </Typography>
     </Paper>
