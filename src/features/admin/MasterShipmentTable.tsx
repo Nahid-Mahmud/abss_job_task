@@ -1,6 +1,7 @@
 import {
   Box,
   Button,
+  Divider,
   FormControl,
   IconButton,
   InputAdornment,
@@ -14,6 +15,7 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
   TextField,
   Typography,
@@ -22,9 +24,12 @@ import {
   ClearRounded,
   FilterAltOffRounded,
   Inventory2Outlined,
+  LocationOnOutlined,
+  PhoneOutlined,
   RestartAltRounded,
   SearchRounded,
 } from '@mui/icons-material'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { TruncatedText } from '../../components/SharedBadges'
 import { useAppDispatch } from '../../redux/hooks'
@@ -76,12 +81,34 @@ export function MasterShipmentTable({
   resetting = false,
 }: MasterShipmentTableProps) {
   const dispatch = useAppDispatch()
+  const [page, setPage] = useState(0)
+  const [rowsPerPage, setRowsPerPage] = useState(10)
+
+  const maxPage = Math.max(0, Math.ceil(rows.length / rowsPerPage) - 1)
+  const safePage = Math.min(page, maxPage)
+  const paginatedRows = rows.slice(
+    safePage * rowsPerPage,
+    safePage * rowsPerPage + rowsPerPage,
+  )
 
   const hasActiveFilters =
     filters.search.trim() !== '' ||
     filters.status !== 'ALL' ||
     filters.priority !== 'ALL' ||
     filters.city !== 'ALL'
+
+  const handlePriorityChange = (
+    shipment: Shipment,
+    nextPriority: ShipmentPriority,
+  ) => {
+    dispatch(
+      updateShipmentPriority({
+        shipmentId: shipment.id,
+        priority: nextPriority,
+      }),
+    )
+    toast.success(`${shipment.trackingId} priority set to ${nextPriority}`)
+  }
 
   const handleStatusChange = (shipment: Shipment, nextStatus: ShipmentStatus) => {
     if (nextStatus === 'Failed' && !shipment.driverNote.trim()) {
@@ -278,7 +305,163 @@ export function MasterShipmentTable({
         </Stack>
       </Box>
 
-      <TableContainer sx={{ width: '100%', overflowX: 'auto' }}>
+      <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+        {paginatedRows.length === 0 ? (
+          <Box sx={{ px: 2, py: 5, textAlign: 'center' }}>
+            <Typography variant="body2" color="text.secondary">
+              No shipments match the current search or filter criteria.
+            </Typography>
+          </Box>
+        ) : (
+          <Stack divider={<Divider flexItem />}>
+            {paginatedRows.map((shipment) => (
+              <Box key={shipment.id} sx={{ p: 2 }}>
+                <Stack spacing={1.25}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 1,
+                    }}
+                  >
+                    <Typography
+                      variant="subtitle2"
+                      sx={{
+                        fontWeight: 700,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {shipment.trackingId}
+                    </Typography>
+                    <Typography
+                      variant="subtitle2"
+                      sx={{
+                        fontWeight: 700,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {formatCurrency(shipment.codTotal)}
+                    </Typography>
+                  </Stack>
+
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                      {shipment.recipient.fullName}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {shipment.recipient.companyName}
+                    </Typography>
+                  </Box>
+
+                  <Stack spacing={0.4} sx={{ color: 'text.secondary' }}>
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{ alignItems: 'center', minWidth: 0 }}
+                    >
+                      <LocationOnOutlined sx={{ fontSize: 15, flexShrink: 0 }} />
+                      <TruncatedText
+                        text={`${shipment.recipient.address.address}, ${shipment.recipient.address.city} ${shipment.recipient.address.postalCode}`}
+                        variant="caption"
+                        color="text.secondary"
+                      />
+                    </Stack>
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{ alignItems: 'center' }}
+                    >
+                      <PhoneOutlined sx={{ fontSize: 15, flexShrink: 0 }} />
+                      <Typography
+                        variant="caption"
+                        sx={{ fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {shipment.recipient.phone}
+                      </Typography>
+                    </Stack>
+                  </Stack>
+
+                  <TruncatedText
+                    text={buildManifestSummary(shipment)}
+                    variant="caption"
+                    color="text.secondary"
+                  />
+
+                  <Stack direction="row" spacing={1} sx={{ pt: 0.25 }}>
+                    <FormControl size="small" fullWidth>
+                      <InputLabel id={`mobile-priority-${shipment.id}`}>
+                        Priority
+                      </InputLabel>
+                      <Select
+                        labelId={`mobile-priority-${shipment.id}`}
+                        label="Priority"
+                        value={shipment.priority}
+                        onChange={(e) =>
+                          handlePriorityChange(
+                            shipment,
+                            e.target.value as ShipmentPriority,
+                          )
+                        }
+                        sx={{ fontSize: '0.8rem' }}
+                      >
+                        {PRIORITY_OPTIONS.map((priority) => (
+                          <MenuItem key={priority} value={priority}>
+                            {priority}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+
+                    <FormControl size="small" fullWidth>
+                      <InputLabel id={`mobile-status-${shipment.id}`}>
+                        Status
+                      </InputLabel>
+                      <Select
+                        labelId={`mobile-status-${shipment.id}`}
+                        label="Status"
+                        value={shipment.status}
+                        onChange={(e) =>
+                          handleStatusChange(
+                            shipment,
+                            e.target.value as ShipmentStatus,
+                          )
+                        }
+                        sx={{ fontSize: '0.8rem' }}
+                      >
+                        {STATUS_OPTIONS.map((status) => (
+                          <MenuItem key={status} value={status}>
+                            {status}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  </Stack>
+
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    fullWidth
+                    disabled
+                    startIcon={<Inventory2Outlined fontSize="small" />}
+                    sx={{ borderColor: 'divider' }}
+                  >
+                    View cart ({shipment.itemCount})
+                  </Button>
+                </Stack>
+              </Box>
+            ))}
+          </Stack>
+        )}
+      </Box>
+
+      <TableContainer
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          width: '100%',
+          overflowX: 'auto',
+        }}
+      >
         <Table
           size="small"
           sx={{
@@ -335,7 +518,7 @@ export function MasterShipmentTable({
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.length === 0 ? (
+            {paginatedRows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} sx={{ py: 5, textAlign: 'center' }}>
                   <Typography variant="body2" color="text.secondary">
@@ -344,7 +527,7 @@ export function MasterShipmentTable({
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((shipment) => (
+              paginatedRows.map((shipment) => (
                 <TableRow
                   key={shipment.id}
                   hover
@@ -417,18 +600,12 @@ export function MasterShipmentTable({
                       inputProps={{
                         'aria-label': `Priority for ${shipment.trackingId}`,
                       }}
-                      onChange={(e) => {
-                        const nextPriority = e.target.value as ShipmentPriority
-                        dispatch(
-                          updateShipmentPriority({
-                            shipmentId: shipment.id,
-                            priority: nextPriority,
-                          }),
+                      onChange={(e) =>
+                        handlePriorityChange(
+                          shipment,
+                          e.target.value as ShipmentPriority,
                         )
-                        toast.success(
-                          `${shipment.trackingId} priority set to ${nextPriority}`,
-                        )
-                      }}
+                      }
                       sx={{
                         fontSize: '0.8rem',
                         '& .MuiSelect-select': { py: 0.55 },
@@ -490,6 +667,30 @@ export function MasterShipmentTable({
           </TableBody>
         </Table>
       </TableContainer>
+
+      <TablePagination
+        component="div"
+        count={rows.length}
+        page={safePage}
+        onPageChange={(_, nextPage) => setPage(nextPage)}
+        rowsPerPage={rowsPerPage}
+        onRowsPerPageChange={(e) => {
+          setRowsPerPage(Number(e.target.value))
+          setPage(0)
+        }}
+        rowsPerPageOptions={[5, 10, 20]}
+        sx={{
+          borderTop: 1,
+          borderColor: 'divider',
+          '& .MuiTablePagination-toolbar': {
+            flexWrap: 'wrap',
+            px: { xs: 1, sm: 2 },
+          },
+          '& .MuiTablePagination-spacer': {
+            display: { xs: 'none', sm: 'block' },
+          },
+        }}
+      />
     </Paper>
   )
 }
