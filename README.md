@@ -48,13 +48,48 @@ Extras that the brief did not ask for:
 
 ## Architecture & Data Flow
 
-```text
-Axios Instance (src/redux/axios.ts)
-  → Custom RTK Query baseQuery (src/redux/axiosBaseQuery.ts)
-  → RTK Query API: getUsers(25) & getCarts(20) (concurrent Promise.all)
-  → Deterministic Mapper (TRK-1001..TRK-1004 driver, TRK-1005..TRK-1020 pool)
-  → Normalized Redux Slice (ids + entities, persisted to localStorage)
-  → Memoized createSelector KPIs, filters, pool & route queue
+### Data Flow
+
+```mermaid
+flowchart TD
+    subgraph Seed["Seeding (first load or reset)"]
+        API["DummyJSON<br/>/users?limit=25 and /carts?limit=20"]
+        AX["Axios instance"]
+        RTKQ["RTK Query<br/>custom baseQuery"]
+        MAP["Mapper<br/>20 shipments, TRK-1001 to TRK-1020"]
+        API --> AX --> RTKQ --> MAP
+    end
+
+    subgraph Store["Redux store (client-side database)"]
+        SLICE["Normalized shipments slice<br/>ids + entities"]
+        SEL["Memoized selectors<br/>KPIs, filters, pool, route queue"]
+        SLICE --> SEL
+    end
+
+    LS[("localStorage")]
+    ADMIN["/admin<br/>Dispatch board and master table"]
+    DRIVER["/workspace<br/>KPIs and route sequence"]
+
+    MAP --> SLICE
+    SLICE <-->|"save, reload, cross-tab sync"| LS
+    SEL --> ADMIN
+    SEL --> DRIVER
+    ADMIN -->|"assign, reorder, edit priority and status"| SLICE
+    DRIVER -->|"reorder, deliver, fail with note"| SLICE
+```
+
+### Authentication & Route Guards
+
+```mermaid
+flowchart TD
+    LOGIN["/login"] --> FB["Firebase Email/Password"]
+    FB -->|"onAuthStateChanged"| ROLE{"Role for this email?"}
+    ROLE -->|"admin"| ADMIN["/admin"]
+    ROLE -->|"user"| DRIVER["/workspace"]
+    ROLE -->|"not in allowlist"| OUT["Signed out with an error"]
+    OUT --> LOGIN
+    ADMIN -.->|"opens /workspace"| ADMIN
+    DRIVER -.->|"opens /admin"| DRIVER
 ```
 
 ### Route Order Rules
