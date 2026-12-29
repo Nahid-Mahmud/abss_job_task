@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { TempWorkspaceView } from './components/TempWorkspaceView'
+import { AdminConsolePage } from './features/admin/AdminConsolePage'
 import { LoginPage } from './features/auth/LoginPage'
 import {
   PublicOnlyRoute,
@@ -38,7 +39,7 @@ const routes: RouteObject[] = [
         path: '/admin',
         element: (
           <RequireRole allowedRoles={['admin']}>
-            <TempWorkspaceView title="Admin Console (/admin)" />
+            <AdminConsolePage />
           </RequireRole>
         ),
       },
