@@ -2,7 +2,7 @@
 
 Frontend console built with **React 19**, **TypeScript**, **Vite**, **Material UI (v9)**, **Redux Toolkit (RTK Query + normalized slice)**, **Axios**, **@dnd-kit**, and **Firebase Authentication**.
 
-> **Live Preview:** `<ADD_DEPLOYED_URL_HERE>`
+> **Live Preview:** https://dispatch-flow-flame.vercel.app
 
 ---
 
