@@ -15,11 +15,13 @@ import { ErrorState } from '../../components/ErrorState'
 import { FailureNoteDialog } from '../driver/FailureNoteDialog'
 import { seedShipmentsIfNeeded } from '../../redux/features/auth/auth.listener'
 import {
+  selectActiveDriverId,
   selectAllShipments,
   selectDriverQueue,
   selectFilteredShipments,
   selectShipmentFilters,
   selectShipmentsState,
+  selectUnassignedShipments,
   selectUniqueCities,
 } from '../../redux/features/shipments/shipments.selectors'
 import {
@@ -31,6 +33,7 @@ import { clearPersistedShipments } from '../../redux/persistence'
 import store from '../../redux/store'
 import type { Shipment } from '../../types/shipment'
 import { formatCurrency } from '../../utils/formatters'
+import { DispatchBoard } from './DispatchBoard'
 import { ManifestDrawer } from './ManifestDrawer'
 import { MasterShipmentTable } from './MasterShipmentTable'
 
@@ -38,7 +41,9 @@ export function AdminConsolePage() {
   const dispatch = useAppDispatch()
   const { loadStatus, error, seeded } = useAppSelector(selectShipmentsState)
   const allShipments = useAppSelector(selectAllShipments)
+  const unassignedShipments = useAppSelector(selectUnassignedShipments)
   const driverQueue = useAppSelector(selectDriverQueue)
+  const activeDriverId = useAppSelector(selectActiveDriverId)
   const filteredShipments = useAppSelector(selectFilteredShipments)
   const cities = useAppSelector(selectUniqueCities)
   const filters = useAppSelector(selectShipmentFilters)
@@ -145,6 +150,13 @@ export function AdminConsolePage() {
       {loadStatus === 'failed' && error && (
         <ErrorState message={error} onRetry={handleRetrySeed} />
       )}
+
+      <DispatchBoard
+        unassignedShipments={unassignedShipments}
+        driverQueue={driverQueue}
+        activeDriverId={activeDriverId}
+        onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
+      />
 
       <MasterShipmentTable
         rows={filteredShipments}
