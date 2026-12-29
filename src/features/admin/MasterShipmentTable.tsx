@@ -67,6 +67,7 @@ interface MasterShipmentTableProps {
   cities: string[]
   filters: ShipmentFilters
   onRequestFailNote: (shipment: Shipment) => void
+  onViewManifest: (shipment: Shipment) => void
   onRequestResetDemo: () => void
   resetting?: boolean
 }
@@ -77,6 +78,7 @@ export function MasterShipmentTable({
   cities,
   filters,
   onRequestFailNote,
+  onViewManifest,
   onRequestResetDemo,
   resetting = false,
 }: MasterShipmentTableProps) {
@@ -442,7 +444,7 @@ export function MasterShipmentTable({
                     size="small"
                     variant="outlined"
                     fullWidth
-                    disabled
+                    onClick={() => onViewManifest(shipment)}
                     startIcon={<Inventory2Outlined fontSize="small" />}
                     sx={{ borderColor: 'divider' }}
                   >
@@ -654,7 +656,7 @@ export function MasterShipmentTable({
                     <Button
                       size="small"
                       variant="outlined"
-                      disabled
+                      onClick={() => onViewManifest(shipment)}
                       startIcon={<Inventory2Outlined fontSize="small" />}
                       sx={{ whiteSpace: 'nowrap', px: 1.25 }}
                     >

@@ -31,6 +31,7 @@ import { clearPersistedShipments } from '../../redux/persistence'
 import store from '../../redux/store'
 import type { Shipment } from '../../types/shipment'
 import { formatCurrency } from '../../utils/formatters'
+import { ManifestDrawer } from './ManifestDrawer'
 import { MasterShipmentTable } from './MasterShipmentTable'
 
 export function AdminConsolePage() {
@@ -43,8 +44,13 @@ export function AdminConsolePage() {
   const filters = useAppSelector(selectShipmentFilters)
 
   const [failTarget, setFailTarget] = useState<Shipment | null>(null)
+  const [manifestTargetId, setManifestTargetId] = useState<string | null>(null)
   const [resetDialogOpen, setResetDialogOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
+
+  const manifestTarget = manifestTargetId
+    ? allShipments.find((s) => s.id === manifestTargetId) ?? null
+    : null
 
   const totalCod = allShipments.reduce((sum, s) => sum + s.codTotal, 0)
   const deliveredCount = allShipments.filter((s) => s.status === 'Delivered').length
@@ -146,8 +152,14 @@ export function AdminConsolePage() {
         cities={cities}
         filters={filters}
         onRequestFailNote={(shipment) => setFailTarget(shipment)}
+        onViewManifest={(shipment) => setManifestTargetId(shipment.id)}
         onRequestResetDemo={() => setResetDialogOpen(true)}
         resetting={resetting}
+      />
+
+      <ManifestDrawer
+        shipment={manifestTarget}
+        onClose={() => setManifestTargetId(null)}
       />
 
       <FailureNoteDialog
