@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { setupListeners } from '@reduxjs/toolkit/query'
 import { baseApi } from './baseApi'
+import authReducer from './features/auth/auth.slice'
 import shipmentsReducer, {
   hydrateFromStorage,
 } from './features/shipments/shipments.slice'
@@ -14,6 +15,7 @@ const persistedShipments = loadPersistedShipments()
 
 const store = configureStore({
   reducer: {
+    auth: authReducer,
     shipments: shipmentsReducer,
     [baseApi.reducerPath]: baseApi.reducer,
   },
