@@ -25,6 +25,7 @@ import {
   RestartAltRounded,
   SearchRounded,
 } from '@mui/icons-material'
+import { toast } from 'sonner'
 import { TruncatedText } from '../../components/SharedBadges'
 import { useAppDispatch } from '../../redux/hooks'
 import {
@@ -93,6 +94,7 @@ export function MasterShipmentTable({
         status: nextStatus,
       }),
     )
+    toast.success(`${shipment.trackingId} marked ${nextStatus}`)
   }
 
   const stickyLeftCellSx = {
@@ -415,14 +417,18 @@ export function MasterShipmentTable({
                       inputProps={{
                         'aria-label': `Priority for ${shipment.trackingId}`,
                       }}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextPriority = e.target.value as ShipmentPriority
                         dispatch(
                           updateShipmentPriority({
                             shipmentId: shipment.id,
-                            priority: e.target.value as ShipmentPriority,
+                            priority: nextPriority,
                           }),
                         )
-                      }
+                        toast.success(
+                          `${shipment.trackingId} priority set to ${nextPriority}`,
+                        )
+                      }}
                       sx={{
                         fontSize: '0.8rem',
                         '& .MuiSelect-select': { py: 0.55 },

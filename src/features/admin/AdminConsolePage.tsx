@@ -10,6 +10,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { ErrorState } from '../../components/ErrorState'
 import { FailureNoteDialog } from '../driver/FailureNoteDialog'
 import { seedShipmentsIfNeeded } from '../../redux/features/auth/auth.listener'
@@ -60,6 +61,7 @@ export function AdminConsolePage() {
     dispatch(resetShipmentsState())
     await seedShipmentsIfNeeded(dispatch, store.getState, { force: true })
     setResetting(false)
+    toast.success('Demo data restored to initial 20 shipments')
   }
 
   if (loadStatus === 'loading' && !seeded) {
@@ -162,6 +164,7 @@ export function AdminConsolePage() {
                 driverNote: note,
               }),
             )
+            toast.success(`${failTarget.trackingId} marked Failed with note`)
           }
           setFailTarget(null)
         }}

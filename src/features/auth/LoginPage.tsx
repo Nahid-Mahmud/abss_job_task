@@ -19,6 +19,7 @@ import {
 } from '@mui/icons-material'
 import { FirebaseError } from 'firebase/app'
 import { signInWithEmailAndPassword } from 'firebase/auth'
+import { toast } from 'sonner'
 import { DEMO_ACCOUNTS } from '../../config/authConfig'
 import { auth } from '../../config/firebase'
 import { setAuthError } from '../../redux/features/auth/auth.slice'
@@ -74,8 +75,11 @@ export function LoginPage() {
 
     try {
       await signInWithEmailAndPassword(auth, trimmedEmail, password)
+      toast.success('Signed in successfully')
     } catch (error) {
-      dispatch(setAuthError(mapFirebaseError(error)))
+      const message = mapFirebaseError(error)
+      dispatch(setAuthError(message))
+      toast.error(message)
     } finally {
       setSubmitting(false)
     }

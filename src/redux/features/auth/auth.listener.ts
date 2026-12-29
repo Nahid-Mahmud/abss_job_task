@@ -1,4 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth'
+import { toast } from 'sonner'
 import { ACTIVE_DRIVER_ID, resolveUserRole } from '../../../config/authConfig'
 import { auth } from '../../../config/firebase'
 import { getErrorMessage } from '../../errors'
@@ -52,6 +53,7 @@ export async function seedShipmentsIfNeeded(
         ? err.message
         : getErrorMessage(err, 'Failed to load shipment seed data from DummyJSON.')
     dispatch(setSeedError(message))
+    toast.error(message)
   }
 }
 
@@ -68,12 +70,11 @@ export function startAuthListener(
     const role = resolveUserRole(fbUser.email)
 
     if (!role) {
+      const deniedMessage =
+        'Access denied. This account is not authorized for DispatchFlow.'
       dispatch(clearAuthUser())
-      dispatch(
-        setAuthError(
-          'Access denied. This account is not authorized for DispatchFlow.',
-        ),
-      )
+      dispatch(setAuthError(deniedMessage))
+      toast.error(deniedMessage)
       await signOut(auth)
       return
     }

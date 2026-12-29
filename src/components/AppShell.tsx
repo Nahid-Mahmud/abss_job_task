@@ -34,6 +34,7 @@ import {
 import { signOut } from 'firebase/auth'
 import { useState } from 'react'
 import { Outlet } from 'react-router'
+import { toast } from 'sonner'
 import { auth } from '../config/firebase'
 import {
   selectAllShipments,
@@ -320,7 +321,10 @@ export function AppShell() {
           color="inherit"
           size="small"
           startIcon={<LogoutRounded fontSize="small" />}
-          onClick={() => void signOut(auth)}
+          onClick={async () => {
+            await signOut(auth)
+            toast.success('Signed out')
+          }}
           sx={{ borderColor: 'divider' }}
         >
           Logout
