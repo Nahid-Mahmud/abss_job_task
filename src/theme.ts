@@ -8,34 +8,59 @@ export const theme = createTheme({
     light: {
       palette: {
         primary: {
-          main: '#1976d2',
+          main: '#155eef',
+          dark: '#004eeb',
+          light: '#528bff',
         },
         secondary: {
-          main: '#9c27b0',
+          main: '#475467',
+        },
+        success: {
+          main: '#067647',
+        },
+        warning: {
+          main: '#b54708',
+        },
+        error: {
+          main: '#b42318',
         },
         background: {
-          default: '#f5f5f5',
+          default: '#f4f6f9',
           paper: '#ffffff',
         },
+        divider: '#e4e7ec',
       },
     },
     dark: {
       palette: {
         primary: {
-          main: '#90caf9',
+          main: '#528bff',
+          dark: '#2970ff',
+          light: '#84adff',
         },
         secondary: {
-          main: '#ce93d8',
+          main: '#98a2b3',
+        },
+        success: {
+          main: '#47cd89',
+        },
+        warning: {
+          main: '#fdb022',
+        },
+        error: {
+          main: '#f97066',
         },
         background: {
-          default: '#121212',
-          paper: '#1e1e1e',
+          default: '#0c111d',
+          paper: '#161b26',
         },
+        divider: '#2a3140',
       },
     },
   },
   typography: {
     fontFamily: [
+      'Inter',
       'Roboto',
       '-apple-system',
       'BlinkMacSystemFont',
@@ -46,6 +71,7 @@ export const theme = createTheme({
     ].join(','),
     button: {
       textTransform: 'none',
+      fontWeight: 600,
     },
   },
   shape: {
@@ -55,6 +81,40 @@ export const theme = createTheme({
     MuiButton: {
       defaultProps: {
         disableElevation: true,
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        root: {
+          fontWeight: 600,
+        },
+      },
+    },
+    MuiTableCell: {
+      styleOverrides: {
+        head: {
+          fontWeight: 600,
+          fontSize: '0.75rem',
+          letterSpacing: '0.02em',
+          textTransform: 'uppercase',
+          whiteSpace: 'nowrap',
+        },
+        body: {
+          fontSize: '0.84rem',
+        },
+      },
+    },
+    MuiTooltip: {
+      defaultProps: {
+        arrow: true,
+        enterDelay: 250,
+      },
+      styleOverrides: {
+        tooltip: {
+          fontSize: '0.78rem',
+          lineHeight: 1.4,
+          maxWidth: 320,
+        },
       },
     },
   },

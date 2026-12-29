@@ -104,7 +104,7 @@ export function LoginPage() {
         }}
       >
         <Stack spacing={3}>
-          <Stack direction="row" spacing={1.5} alignItems="center">
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
             <Box
               sx={{
                 width: 44,
@@ -121,7 +121,10 @@ export function LoginPage() {
               <LocalShippingRounded />
             </Box>
             <Box>
-              <Typography variant="h6" fontWeight={700} lineHeight={1.2}>
+              <Typography
+                variant="h6"
+                sx={{ fontWeight: 700, lineHeight: 1.2 }}
+              >
                 DispatchFlow
               </Typography>
               <Typography variant="body2" color="text.secondary">
