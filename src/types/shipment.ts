@@ -8,6 +8,8 @@ export type ShipmentStatus =
 
 export type ShipmentPriority = 'Standard' | 'Express' | 'Fragile'
 
+export type DriverRouteView = 'route' | 'pending' | 'completed' | 'failed'
+
 export interface CartProduct {
   id: number
   title: string

@@ -62,7 +62,11 @@ import {
   updateShipmentStatus,
 } from '../../redux/features/shipments/shipments.slice'
 import { useAppDispatch } from '../../redux/hooks'
-import type { Shipment, ShipmentPriority } from '../../types/shipment'
+import type {
+  DriverRouteView,
+  Shipment,
+  ShipmentPriority,
+} from '../../types/shipment'
 import { formatCurrency } from '../../utils/formatters'
 
 const PRIORITY_RANK: Record<ShipmentPriority, number> = {
@@ -73,11 +77,13 @@ const PRIORITY_RANK: Record<ShipmentPriority, number> = {
 
 interface SortableRouteListProps {
   stops: Shipment[]
+  view?: DriverRouteView
   onRequestFailNote: (shipment: Shipment) => void
 }
 
 export function SortableRouteList({
   stops,
+  view = 'route',
   onRequestFailNote,
 }: SortableRouteListProps) {
   const dispatch = useAppDispatch()
@@ -86,6 +92,8 @@ export function SortableRouteList({
 
   const activeStops = stops.filter((s) => s.status === 'Out for Delivery')
   const finishedStops = stops.filter((s) => s.status !== 'Out for Delivery')
+  const deliveredStops = stops.filter((s) => s.status === 'Delivered')
+  const failedStops = stops.filter((s) => s.status === 'Failed')
   const nextStop = activeStops[0] ?? null
 
   const [historyOpen, setHistoryOpen] = useState(
@@ -189,6 +197,100 @@ export function SortableRouteList({
         <Typography variant="body2" color="textSecondary">
           Ask the Dispatch Manager to assign stops from the admin board.
         </Typography>
+      </Paper>
+    )
+  }
+
+  if (view === 'completed' || view === 'failed') {
+    const filteredStops = view === 'completed' ? deliveredStops : failedStops
+    const sectionTitle =
+      view === 'completed' ? 'Completed deliveries' : 'Failed stops'
+    const emptyTitle =
+      view === 'completed'
+        ? 'No completed deliveries yet'
+        : 'No failed deliveries'
+    const emptySubtitle =
+      view === 'completed'
+        ? 'Stops you mark as Delivered will appear here.'
+        : 'Deliveries marked as Failed with a note will appear here.'
+
+    if (filteredStops.length === 0) {
+      return (
+        <Paper
+          elevation={0}
+          sx={{
+            p: { xs: 4, sm: 6 },
+            textAlign: 'center',
+            border: 1,
+            borderStyle: 'dashed',
+            borderColor: 'divider',
+            borderRadius: 2,
+          }}
+        >
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
+            {emptyTitle}
+          </Typography>
+          <Typography variant="body2" color="textSecondary">
+            {emptySubtitle}
+          </Typography>
+        </Paper>
+      )
+    }
+
+    return (
+      <Paper
+        elevation={0}
+        sx={{
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: 2,
+          bgcolor: 'background.paper',
+          overflow: 'hidden',
+        }}
+      >
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            px: 2,
+            py: 1.5,
+            borderBottom: 1,
+            borderColor: 'divider',
+            alignItems: 'center',
+          }}
+        >
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+            {sectionTitle}
+          </Typography>
+          <Chip
+            label={filteredStops.length}
+            size="small"
+            color={view === 'failed' ? 'error' : 'success'}
+            variant="outlined"
+            sx={{ fontVariantNumeric: 'tabular-nums', height: 22 }}
+          />
+        </Stack>
+        <Stack divider={<Divider />}>
+          {filteredStops.map((stop) => (
+            <FinishedStopRow
+              key={stop.id}
+              stop={stop}
+              expanded={Boolean(expandedIds[stop.id])}
+              onToggleManifest={() => toggleManifest(stop.id)}
+              onReopen={() => {
+                dispatch(
+                  updateShipmentStatus({
+                    shipmentId: stop.id,
+                    status: 'Out for Delivery',
+                  }),
+                )
+                toast.success(
+                  `${stop.trackingId} reopened to Out for Delivery`,
+                )
+              }}
+            />
+          ))}
+        </Stack>
       </Paper>
     )
   }
@@ -348,7 +450,7 @@ export function SortableRouteList({
         </Paper>
       </Box>
 
-      {finishedStops.length > 0 && (
+      {view === 'route' && finishedStops.length > 0 && (
         <Paper
           elevation={0}
           sx={{

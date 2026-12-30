@@ -33,7 +33,7 @@ import {
 } from '@mui/icons-material'
 import { signOut } from 'firebase/auth'
 import { useState } from 'react'
-import { Outlet } from 'react-router'
+import { Outlet, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { auth } from '../config/firebase'
 import {
@@ -44,7 +44,7 @@ import {
 } from '../redux/features/shipments/shipments.selectors'
 import { setFilters } from '../redux/features/shipments/shipments.slice'
 import { useAppDispatch, useAppSelector } from '../redux/hooks'
-import type { ShipmentStatus } from '../types/shipment'
+import type { DriverRouteView, ShipmentStatus } from '../types/shipment'
 
 const SIDEBAR_WIDTH = 248
 
@@ -66,12 +66,19 @@ export function AppShell() {
   const kpis = useAppSelector(selectDriverKpis)
   const filters = useAppSelector(selectShipmentFilters)
   const { mode, systemMode, setMode } = useColorScheme()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const resolvedMode = mode === 'system' ? systemMode : mode
   const isDark = resolvedMode === 'dark'
   const isAdmin = role === 'admin'
+
+  const rawView = searchParams.get('view')
+  const driverView: DriverRouteView =
+    rawView === 'pending' || rawView === 'completed' || rawView === 'failed'
+      ? rawView
+      : 'route'
 
   const toggleTheme = () => {
     setMode(isDark ? 'light' : 'dark')
@@ -97,6 +104,12 @@ export function AppShell() {
     if (tableEl) {
       tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
+  }
+
+  const handleDriverView = (view: DriverRouteView) => {
+    setSearchParams(view === 'route' ? {} : { view })
+    setMobileOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const navItems: SidebarNavItem[] = isAdmin
@@ -153,32 +166,32 @@ export function AppShell() {
           label: 'Assigned route',
           icon: <RouteOutlined fontSize="small" />,
           count: kpis.assignedStops,
-          active: true,
-          onClick: () => setMobileOpen(false),
+          active: driverView === 'route',
+          onClick: () => handleDriverView('route'),
         },
         {
           id: 'driver-pending',
           label: 'Pending stops',
           icon: <AssignmentOutlined fontSize="small" />,
           count: kpis.pending,
-          active: false,
-          onClick: () => setMobileOpen(false),
+          active: driverView === 'pending',
+          onClick: () => handleDriverView('pending'),
         },
         {
           id: 'driver-delivered',
           label: 'Completed',
           icon: <CheckCircleOutlineRounded fontSize="small" />,
           count: kpis.completed,
-          active: false,
-          onClick: () => setMobileOpen(false),
+          active: driverView === 'completed',
+          onClick: () => handleDriverView('completed'),
         },
         {
           id: 'driver-failed',
           label: 'Failed',
           icon: <ErrorOutlineRounded fontSize="small" />,
           count: kpis.failed,
-          active: false,
-          onClick: () => setMobileOpen(false),
+          active: driverView === 'failed',
+          onClick: () => handleDriverView('failed'),
         },
       ]
 

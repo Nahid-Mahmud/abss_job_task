@@ -7,6 +7,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ErrorState } from '../../components/ErrorState'
 import { seedShipmentsIfNeeded } from '../../redux/features/auth/auth.listener'
@@ -18,18 +19,52 @@ import {
 import { updateShipmentStatus } from '../../redux/features/shipments/shipments.slice'
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
 import store from '../../redux/store'
-import type { Shipment } from '../../types/shipment'
+import type { DriverRouteView, Shipment } from '../../types/shipment'
 import { formatCurrency } from '../../utils/formatters'
 import { FailureNoteDialog } from './FailureNoteDialog'
 import { SortableRouteList } from './SortableRouteList'
 
+const VIEW_HEADERS: Record<
+  DriverRouteView,
+  { title: string; subtitle: string }
+> = {
+  route: {
+    title: 'My route',
+    subtitle:
+      'Drag stops to reorder your sequence, inspect manifests, and update delivery outcomes.',
+  },
+  pending: {
+    title: 'Pending stops',
+    subtitle:
+      'Active deliveries waiting to be completed. Drag any stop to #1 to make it next.',
+  },
+  completed: {
+    title: 'Completed deliveries',
+    subtitle:
+      'Stops already delivered today. Reopen a stop if another action is needed.',
+  },
+  failed: {
+    title: 'Failed stops',
+    subtitle:
+      'Deliveries that need follow-up. Review driver notes or reopen for another attempt.',
+  },
+}
+
 export function DriverWorkspacePage() {
   const dispatch = useAppDispatch()
+  const [searchParams] = useSearchParams()
   const { loadStatus, error, seeded } = useAppSelector(selectShipmentsState)
   const driverQueue = useAppSelector(selectDriverQueue)
   const kpis = useAppSelector(selectDriverKpis)
 
   const [failTarget, setFailTarget] = useState<Shipment | null>(null)
+
+  const rawView = searchParams.get('view')
+  const activeView: DriverRouteView =
+    rawView === 'pending' || rawView === 'completed' || rawView === 'failed'
+      ? rawView
+      : 'route'
+  const header = VIEW_HEADERS[activeView]
 
   const handleRetrySeed = () => {
     void seedShipmentsIfNeeded(dispatch, store.getState, { force: true })
@@ -73,11 +108,10 @@ export function DriverWorkspacePage() {
           variant="h5"
           sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}
         >
-          My route
+          {header.title}
         </Typography>
         <Typography variant="body2" color="textSecondary">
-          Drag stops to reorder your sequence, inspect manifests, and update
-          delivery outcomes.
+          {header.subtitle}
         </Typography>
       </div>
 
@@ -145,6 +179,7 @@ export function DriverWorkspacePage() {
 
       <SortableRouteList
         stops={driverQueue}
+        view={activeView}
         onRequestFailNote={(shipment) => setFailTarget(shipment)}
       />
 
