@@ -31,3 +31,4 @@ dist-ssr
 
 docs
 .vercel
+.env*
